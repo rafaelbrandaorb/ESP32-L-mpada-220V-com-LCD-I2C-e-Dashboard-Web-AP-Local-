@@ -1,92 +1,43 @@
-<div align="center">
+# 💡 Controle de Lâmpada 220 V com ESP32 (LCD I2C + Dashboard Web)
 
-# 💡 ESP32 Smart Lamp Controller
+Este projeto implementa o controlo local de uma lâmpada residencial (**100–240 V / 12 W**) com um **ESP32** em modo *Access Point* (`CasaAutomatica`), sem depender de router doméstico nem de aplicações pagas. O estado operacional e o endereço IP são apresentados em tempo real num **display LCD 16×2 I2C**, enquanto o acionamento é feito por um dashboard web via API JSON.
 
-### Automação residencial local em **220 V AC** com **LCD 16×2 I2C**, **API JSON** e **Access Point (`192.168.4.1`)**
-
-[![ESP32](https://img.shields.io/badge/MCU-ESP32-0F172A?style=flat-square&logo=espressif&logoColor=38BDF8)](#especificações-técnicas)
-[![Firmware](https://img.shields.io/badge/Firmware-C%2B%2B%20%7C%20Arduino-005C9D?style=flat-square&logo=cplusplus&logoColor=white)](#firmware)
-[![SoftAP](https://img.shields.io/badge/Wi--Fi-CasaAutomatica-16A34A?style=flat-square&logo=wifi&logoColor=white)](#arquitetura-de-rede)
-[![GPIO33](https://img.shields.io/badge/Rel%C3%A9-GPIO%2033%20(HIGH)-D97706?style=flat-square)](#pinagem-e-ligações)
-[![I2C](https://img.shields.io/badge/LCD-I2C%2021%2F22-4F46E5?style=flat-square)](#pinagem-e-ligações)
-[![Status](https://img.shields.io/badge/Bancada-Validado-10B981?style=flat-square)](#especificações-técnicas)
-
-> Sem router doméstico. Sem cloud. Sem app paga.  
-> Ligas o telemóvel a **`CasaAutomatica`**, abres **`http://192.168.4.1`** e controlas a lâmpada com resposta instantânea no **LCD 16×2**.
-
-</div>
+O relé atua como interruptor unipolar em série no condutor **Fase**, com sinal de comando no **GPIO 33** (lógica ativa em **HIGH**).
 
 ---
 
-## 🧭 Arquitetura de Rede e Fluxo
+## 🛠️ Materiais Necessários
 
-```text
-  [ Smartphone / Browser ]
-            │  HTTP / JSON (Porta 80)
-            ▼
-  [ ESP32 • SoftAP ] ────────► SSID: CasaAutomatica | IP: 192.168.4.1
-       │         │
-  I2C  │         │  GPIO 33 (HIGH = ON / LOW = OFF)
- (21/22)         ▼
-       │    [ Módulo Relé 5V ] ──► Série no FASE (COM ──► NO)
-       ▼                                   │
-[ LCD 16×2 I2C ]                   [ Lâmpada LED 12W ]
-LUZ: ACESA/APAGADA                 Neutro direto ao soquete
-IP: 192.168.4.1
-```
+* 1x Placa **ESP32** (ex.: ESP32 Dev Module)
+* 1x **Módulo relé 5 V** (ativo em **HIGH**, contatos compatíveis com 220 V AC)
+* 1x **Display LCD 16×2 com módulo I2C** (endereço `0x27` ou `0x3F`)
+* 1x Lâmpada LED **100–240 V / 12 W** com soquete e cabo de alimentação
+* Fonte **5 V DC** regulada (1 A–2 A), *jumpers* e **caixa plástica fechada** para isolamento
 
 ---
 
-## ⚡ Especificações Técnicas
+## 🔌 Ligações e Pinagem
 
-| Parâmetro | Detalhe Técnico |
-| :--- | :--- |
-| **Controlador** | ESP32 (lógica 3,3 V, servidor HTTP embarcado em `PROGMEM`) |
-| **Modo Wi-Fi** | Access Point (`SoftAP`) — rede `CasaAutomatica`, IP `192.168.4.1` |
-| **Comutação** | Módulo relé 5 V (bobina 5 VDC, ativo em **`HIGH`** no `GPIO 33`) |
-| **Display** | LCD 16×2 com interface I2C (`SDA = GPIO 21`, `SCL = GPIO 22`, `0x27` / `0x3F`) |
-| **Carga AC** | Lâmpada LED 100–240 V / 12 W (~0,055 A em 220 V) |
-
----
-
-## 🔌 Pinagem e Ligações
-
-### Baixa Tensão (DC)
-
-| Sinal | ESP32 | Módulo / Periférico | Notas |
-| :--- | :--- | :--- | :--- |
-| Comando relé | `GPIO 33` | Relé `IN` | `HIGH` liga · `LOW` desliga |
-| Dados I2C | `GPIO 21` | LCD `SDA` | Barramento `Wire` |
-| Clock I2C | `GPIO 22` | LCD `SCL` | Barramento `Wire` |
-| Alimentação | `5V` / `VIN` | Relé `VCC` & LCD `VCC` | Fonte 5 V DC regulada (1–2 A) |
-| Massa comum | `GND` | Relé `GND` & LCD `GND` | Referência partilhada |
-
-### Rede Elétrica (AC — 220 V)
-
-* **Fase (entrada)** → **`COM`** (borne central do relé)
-* **`NO`** (Normalmente Aberto) → **Fase do soquete** (interrupção em série)
-* **`NC`** (Normalmente Fechado) → **Sem ligação**
-* **Neutro** → **Ligação direta** ao soquete (nunca passa pelo relé)
+* **GPIO 33** → `IN` do módulo relé (`HIGH` = ligada, `LOW` = desligada)
+* **GPIO 21 (SDA)** → `SDA` do LCD I2C
+* **GPIO 22 (SCL)** → `SCL` do LCD I2C
+* **5 V / VIN** → `VCC` do relé e do LCD I2C (conforme compatibilidade dos módulos)
+* **GND** → referência comum entre ESP32, relé e LCD I2C
+* **Rede 220 V (série no Fase):** Fase → `COM` (borne central) · `NO` → Fase do soquete · `NC` livre · Neutro direto ao soquete
 
 ---
 
-## 🌐 Endpoints da API
+## 🌐 Rede e API HTTP
 
-| Método | Rota | Função | Payload de Resposta |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/` | Dashboard web responsivo | HTML (`text/html; charset=utf-8`) |
-| `GET` | `/api/estado` | Estado atual e IP | `{"ligada":false,"ip":"192.168.4.1"}` |
-| `POST` | `/api/ligar` | Aciona `GPIO 33 = HIGH` | `{"ligada":true,"ip":"192.168.4.1"}` |
-| `POST` | `/api/desligar` | Desliga `GPIO 33 = LOW` | `{"ligada":false,"ip":"192.168.4.1"}` |
-
----
-
-## 📁 Firmware
-
-* Código principal: `firmware/esp32_lampada_ap_lcd.ino`
-* Bibliotecas: `WiFi.h`, `WebServer.h`, `Wire.h` (core ESP32) e `LiquidCrystal_I2C`
+* **Rede Wi-Fi (*SoftAP*):** `CasaAutomatica`
+* **Endereço IP / Porta:** `192.168.4.1` (HTTP, porta `80`)
+* **`GET /`** → Dashboard web responsivo
+* **`GET /api/estado`** → Estado atual e IP em JSON (`{"ligada":false,"ip":"192.168.4.1"}`)
+* **`POST /api/ligar`** → Aciona `GPIO 33 = HIGH` e atualiza o LCD
+* **`POST /api/desligar`** → Desliga `GPIO 33 = LOW` e atualiza o LCD
 
 ---
 
-> [!WARNING]
-> **Segurança (127/220 V AC):** Risco grave de choque elétrico, arco e incêndio. Monte e valide sem tensão de rede; desligue tomada e USB antes de mexer nos bornes; isole todas as emendas e mantenha o relé em **caixa plástica fechada**, separando fisicamente DC e AC.
+## ⚠️ Aviso de Segurança
+
+Trabalhar com **220 V AC** envolve risco grave de choque elétrico e incêndio. Monte e valide a lógica sem tensão de rede, desligue a tomada e o USB antes de intervir nos bornes, isole todas as emendas e mantenha o módulo relé dentro de uma **caixa plástica fechada** com separação física entre DC e AC.
