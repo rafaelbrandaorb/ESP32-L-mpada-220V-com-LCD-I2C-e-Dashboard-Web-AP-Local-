@@ -1,40 +1,37 @@
-# Controle de Lâmpada 220 V com ESP32, LCD I2C e Dashboard Web (Modo AP)
+<div align="center">
 
-Sistema embarcado baseado em **ESP32** para acionamento local de carga AC (lâmpada LED 100–240 V / 12 W) via navegador, sem dependência de roteador externo. O firmware opera em modo **Access Point (`SoftAP`)**, disponibiliza interface web responsiva com API REST em JSON e exibe status operacional e endereço IP em tempo real em um display **LCD 16×2 I2C**.
+# 💡 ESP32 Smart Lamp Controller
+### Controle de Lâmpada 220 V com LCD I2C, Dashboard Web e Modo Access Point
 
----
+![ESP32](https://img.shields.io/badge/Hardware-ESP32-0F172A?style=for-the-badge&logo=espressif&logoColor=38BDF8)
+![C++](https://img.shields.io/badge/Firmware-C%2B%2B%20%2F%20Arduino-005C9D?style=for-the-badge&logo=cplusplus&logoColor=white)
+![Wi-Fi AP](https://img.shields.io/badge/Network-SoftAP%20192.168.4.1-16A34A?style=for-the-badge&logo=wifi&logoColor=white)
+![Relé](https://img.shields.io/badge/Output-GPIO%2033%20(HIGH)-F59E0B?style=for-the-badge)
+![LCD I2C](https://img.shields.io/badge/Display-LCD%2016x2%20I2C-6366F1?style=for-the-badge)
 
-## 1. Arquitetura e Especificações Técnicas
+> **Rede local autónoma:** cria o hotspot **`CasaAutomatica`**, serve um dashboard reativo em JSON e espelha o **IP** e o estado físico no **LCD 16×2 I2C** — sem router externo nem aplicação proprietária.
 
-| Parâmetro | Especificação |
-| :--- | :--- |
-| **Microcontrolador** | ESP32 (arquitetura Dual-Core, 3,3 V lógico) |
-| **Modo de Rede** | Wi-Fi Access Point (`SoftAP`) — SSID: `CasaAutomatica` |
-| **Endereço IP Padrão** | `192.168.4.1` (HTTP, porta `80`) |
-| **Interface de Saída** | Módulo relé 5 V (bobina 5 VDC, contatos 10 A / 250 VAC), acionamento em nível **`HIGH`** |
-| **Interface de Exibição** | Display LCD 16×2 com mochila I2C (`PCF8574`, endereço padrão `0x27` ou `0x3F`) |
-| **Carga Testada** | Lâmpada LED bivolt 100–240 V / 12 W (~0,055 A em 220 V) |
+</div>
 
 ---
 
-## 2. Diagrama de Pinagem e Ligações
-
-### 2.1 Circuito de Controle e Baixa Tensão (DC)
-
-| Origem (ESP32 / Fonte) | Destino | Função |
-| :--- | :--- | :--- |
-| `GPIO 33` | Módulo Relé `IN` | Sinal digital de acionamento (`HIGH` = ligado, `LOW` = desligado) |
-| `GPIO 21` (`SDA`) | LCD I2C `SDA` | Linha de dados do barramento I2C |
-| `GPIO 22` (`SCL`) | LCD I2C `SCL` | Linha de clock do barramento I2C |
-| `5 V` / `VIN` | Relé `VCC` e LCD `VCC` | Alimentação (fonte 5 V DC regulada, 1 A–2 A recomendado) |
-| `GND` | Relé `GND` e LCD `GND` | Referência comum (terra) |
-
-### 2.2 Circuito de Potência (AC — Rede 220 V)
-
-O relé opera como interruptor unipolar em série **exclusivamente no condutor Fase**:
+## ✨ Visão Geral do Sistema
 
 ```text
-Rede 220 V (Fase) ────► Borne COM (Comum / Central) do Relé
-Borne NO (Normalmente Aberto) ────► Terminal Fase do Soquete (E27)
-Rede 220 V (Neutro) ──────────────► Terminal Neutro do Soquete (direto)
-Borne NC (Normalmente Fechado) ───► Não conectado (livre)
+  ┌────────────────────┐         Wi-Fi (SoftAP)         ┌────────────────────┐
+  │     Smartphone     │ ◄──────────────────────────► │       ESP32        │
+  │  [http://192.168.4.1](http://192.168.4.1) │      HTTP / JSON API         │  WebServer (Port 80)│
+  └────────────────────┘                              └─────────┬──────────┘
+                                                                │
+                         ┌──────────────────────────────────────┼──────────────────────────────────────┐
+                         ▼ (I2C: GPIO 21/22)                    ▼ (GPIO 33 • HIGH)                   ▼ (5V / GND)
+              ┌─────────────────────┐                ┌─────────────────────┐                ┌─────────────────────┐
+              │    LCD 16×2 I2C     │                │   Módulo Relé 5 V   │                │   Fonte 5 V DC      │
+              │  LUZ: ACESA/APAGADA │                │  COM ──► NO (Fase)  │                │  Regulada (1–2 A)   │
+              │  IP: 192.168.4.1    │                └──────────┬──────────┘                └─────────────────────┘
+              └─────────────────────┘                           │
+                                                                ▼ (Série no Fase)
+                                                      ┌─────────────────────┐
+                                                      │ Lâmpada 100–240 V   │
+                                                      │  (12 W • Neutro ──►)│
+                                                      └─────────────────────┘
