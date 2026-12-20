@@ -1,37 +1,92 @@
 <div align="center">
 
 # 💡 ESP32 Smart Lamp Controller
-### Controle de Lâmpada 220 V com LCD I2C, Dashboard Web e Modo Access Point
 
-![ESP32](https://img.shields.io/badge/Hardware-ESP32-0F172A?style=for-the-badge&logo=espressif&logoColor=38BDF8)
-![C++](https://img.shields.io/badge/Firmware-C%2B%2B%20%2F%20Arduino-005C9D?style=for-the-badge&logo=cplusplus&logoColor=white)
-![Wi-Fi AP](https://img.shields.io/badge/Network-SoftAP%20192.168.4.1-16A34A?style=for-the-badge&logo=wifi&logoColor=white)
-![Relé](https://img.shields.io/badge/Output-GPIO%2033%20(HIGH)-F59E0B?style=for-the-badge)
-![LCD I2C](https://img.shields.io/badge/Display-LCD%2016x2%20I2C-6366F1?style=for-the-badge)
+### Automação residencial local em **220 V AC** com **LCD 16×2 I2C**, **API JSON** e **Access Point (`192.168.4.1`)**
 
-> **Rede local autónoma:** cria o hotspot **`CasaAutomatica`**, serve um dashboard reativo em JSON e espelha o **IP** e o estado físico no **LCD 16×2 I2C** — sem router externo nem aplicação proprietária.
+[![ESP32](https://img.shields.io/badge/MCU-ESP32-0F172A?style=flat-square&logo=espressif&logoColor=38BDF8)](#especificações-técnicas)
+[![Firmware](https://img.shields.io/badge/Firmware-C%2B%2B%20%7C%20Arduino-005C9D?style=flat-square&logo=cplusplus&logoColor=white)](#firmware)
+[![SoftAP](https://img.shields.io/badge/Wi--Fi-CasaAutomatica-16A34A?style=flat-square&logo=wifi&logoColor=white)](#arquitetura-de-rede)
+[![GPIO33](https://img.shields.io/badge/Rel%C3%A9-GPIO%2033%20(HIGH)-D97706?style=flat-square)](#pinagem-e-ligações)
+[![I2C](https://img.shields.io/badge/LCD-I2C%2021%2F22-4F46E5?style=flat-square)](#pinagem-e-ligações)
+[![Status](https://img.shields.io/badge/Bancada-Validado-10B981?style=flat-square)](#especificações-técnicas)
+
+> Sem router doméstico. Sem cloud. Sem app paga.  
+> Ligas o telemóvel a **`CasaAutomatica`**, abres **`http://192.168.4.1`** e controlas a lâmpada com resposta instantânea no **LCD 16×2**.
 
 </div>
 
 ---
 
-## ✨ Visão Geral do Sistema
+## 🧭 Arquitetura de Rede e Fluxo
 
 ```text
-  ┌────────────────────┐         Wi-Fi (SoftAP)         ┌────────────────────┐
-  │     Smartphone     │ ◄──────────────────────────► │       ESP32        │
-  │  [http://192.168.4.1](http://192.168.4.1) │      HTTP / JSON API         │  WebServer (Port 80)│
-  └────────────────────┘                              └─────────┬──────────┘
-                                                                │
-                         ┌──────────────────────────────────────┼──────────────────────────────────────┐
-                         ▼ (I2C: GPIO 21/22)                    ▼ (GPIO 33 • HIGH)                   ▼ (5V / GND)
-              ┌─────────────────────┐                ┌─────────────────────┐                ┌─────────────────────┐
-              │    LCD 16×2 I2C     │                │   Módulo Relé 5 V   │                │   Fonte 5 V DC      │
-              │  LUZ: ACESA/APAGADA │                │  COM ──► NO (Fase)  │                │  Regulada (1–2 A)   │
-              │  IP: 192.168.4.1    │                └──────────┬──────────┘                └─────────────────────┘
-              └─────────────────────┘                           │
-                                                                ▼ (Série no Fase)
-                                                      ┌─────────────────────┐
-                                                      │ Lâmpada 100–240 V   │
-                                                      │  (12 W • Neutro ──►)│
-                                                      └─────────────────────┘
+  [ Smartphone / Browser ]
+            │  HTTP / JSON (Porta 80)
+            ▼
+  [ ESP32 • SoftAP ] ────────► SSID: CasaAutomatica | IP: 192.168.4.1
+       │         │
+  I2C  │         │  GPIO 33 (HIGH = ON / LOW = OFF)
+ (21/22)         ▼
+       │    [ Módulo Relé 5V ] ──► Série no FASE (COM ──► NO)
+       ▼                                   │
+[ LCD 16×2 I2C ]                   [ Lâmpada LED 12W ]
+LUZ: ACESA/APAGADA                 Neutro direto ao soquete
+IP: 192.168.4.1
+```
+
+---
+
+## ⚡ Especificações Técnicas
+
+| Parâmetro | Detalhe Técnico |
+| :--- | :--- |
+| **Controlador** | ESP32 (lógica 3,3 V, servidor HTTP embarcado em `PROGMEM`) |
+| **Modo Wi-Fi** | Access Point (`SoftAP`) — rede `CasaAutomatica`, IP `192.168.4.1` |
+| **Comutação** | Módulo relé 5 V (bobina 5 VDC, ativo em **`HIGH`** no `GPIO 33`) |
+| **Display** | LCD 16×2 com interface I2C (`SDA = GPIO 21`, `SCL = GPIO 22`, `0x27` / `0x3F`) |
+| **Carga AC** | Lâmpada LED 100–240 V / 12 W (~0,055 A em 220 V) |
+
+---
+
+## 🔌 Pinagem e Ligações
+
+### Baixa Tensão (DC)
+
+| Sinal | ESP32 | Módulo / Periférico | Notas |
+| :--- | :--- | :--- | :--- |
+| Comando relé | `GPIO 33` | Relé `IN` | `HIGH` liga · `LOW` desliga |
+| Dados I2C | `GPIO 21` | LCD `SDA` | Barramento `Wire` |
+| Clock I2C | `GPIO 22` | LCD `SCL` | Barramento `Wire` |
+| Alimentação | `5V` / `VIN` | Relé `VCC` & LCD `VCC` | Fonte 5 V DC regulada (1–2 A) |
+| Massa comum | `GND` | Relé `GND` & LCD `GND` | Referência partilhada |
+
+### Rede Elétrica (AC — 220 V)
+
+* **Fase (entrada)** → **`COM`** (borne central do relé)
+* **`NO`** (Normalmente Aberto) → **Fase do soquete** (interrupção em série)
+* **`NC`** (Normalmente Fechado) → **Sem ligação**
+* **Neutro** → **Ligação direta** ao soquete (nunca passa pelo relé)
+
+---
+
+## 🌐 Endpoints da API
+
+| Método | Rota | Função | Payload de Resposta |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/` | Dashboard web responsivo | HTML (`text/html; charset=utf-8`) |
+| `GET` | `/api/estado` | Estado atual e IP | `{"ligada":false,"ip":"192.168.4.1"}` |
+| `POST` | `/api/ligar` | Aciona `GPIO 33 = HIGH` | `{"ligada":true,"ip":"192.168.4.1"}` |
+| `POST` | `/api/desligar` | Desliga `GPIO 33 = LOW` | `{"ligada":false,"ip":"192.168.4.1"}` |
+
+---
+
+## 📁 Firmware
+
+* Código principal: `firmware/esp32_lampada_ap_lcd.ino`
+* Bibliotecas: `WiFi.h`, `WebServer.h`, `Wire.h` (core ESP32) e `LiquidCrystal_I2C`
+
+---
+
+> [!WARNING]
+> **Segurança (127/220 V AC):** Risco grave de choque elétrico, arco e incêndio. Monte e valide sem tensão de rede; desligue tomada e USB antes de mexer nos bornes; isole todas as emendas e mantenha o relé em **caixa plástica fechada**, separando fisicamente DC e AC.
