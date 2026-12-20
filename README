@@ -1,0 +1,40 @@
+# Controle de Lâmpada 220 V com ESP32, LCD I2C e Dashboard Web (Modo AP)
+
+Sistema embarcado baseado em **ESP32** para acionamento local de carga AC (lâmpada LED 100–240 V / 12 W) via navegador, sem dependência de roteador externo. O firmware opera em modo **Access Point (`SoftAP`)**, disponibiliza interface web responsiva com API REST em JSON e exibe status operacional e endereço IP em tempo real em um display **LCD 16×2 I2C**.
+
+---
+
+## 1. Arquitetura e Especificações Técnicas
+
+| Parâmetro | Especificação |
+| :--- | :--- |
+| **Microcontrolador** | ESP32 (arquitetura Dual-Core, 3,3 V lógico) |
+| **Modo de Rede** | Wi-Fi Access Point (`SoftAP`) — SSID: `CasaAutomatica` |
+| **Endereço IP Padrão** | `192.168.4.1` (HTTP, porta `80`) |
+| **Interface de Saída** | Módulo relé 5 V (bobina 5 VDC, contatos 10 A / 250 VAC), acionamento em nível **`HIGH`** |
+| **Interface de Exibição** | Display LCD 16×2 com mochila I2C (`PCF8574`, endereço padrão `0x27` ou `0x3F`) |
+| **Carga Testada** | Lâmpada LED bivolt 100–240 V / 12 W (~0,055 A em 220 V) |
+
+---
+
+## 2. Diagrama de Pinagem e Ligações
+
+### 2.1 Circuito de Controle e Baixa Tensão (DC)
+
+| Origem (ESP32 / Fonte) | Destino | Função |
+| :--- | :--- | :--- |
+| `GPIO 33` | Módulo Relé `IN` | Sinal digital de acionamento (`HIGH` = ligado, `LOW` = desligado) |
+| `GPIO 21` (`SDA`) | LCD I2C `SDA` | Linha de dados do barramento I2C |
+| `GPIO 22` (`SCL`) | LCD I2C `SCL` | Linha de clock do barramento I2C |
+| `5 V` / `VIN` | Relé `VCC` e LCD `VCC` | Alimentação (fonte 5 V DC regulada, 1 A–2 A recomendado) |
+| `GND` | Relé `GND` e LCD `GND` | Referência comum (terra) |
+
+### 2.2 Circuito de Potência (AC — Rede 220 V)
+
+O relé opera como interruptor unipolar em série **exclusivamente no condutor Fase**:
+
+```text
+Rede 220 V (Fase) ────► Borne COM (Comum / Central) do Relé
+Borne NO (Normalmente Aberto) ────► Terminal Fase do Soquete (E27)
+Rede 220 V (Neutro) ──────────────► Terminal Neutro do Soquete (direto)
+Borne NC (Normalmente Fechado) ───► Não conectado (livre)
